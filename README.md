@@ -63,6 +63,30 @@ python -c "import duckdb; con = duckdb.connect('data/carburants.duckdb'); print(
 
 ou avec l'interface DuckDB : `duckdb data/carburants.duckdb` puis `SELECT * FROM bronze.prix LIMIT 10;`
 
+Ou en mode visuel : `pip install streamlit` puis `streamlit run explore.py`.
+
+## Premiers résultats (3 novembre 2026, données 2026 complètes)
+
+4,6 millions de relevés de prix sur 14 878 stations, explorés avec `explore.py` (Streamlit).
+
+**Évolution du gazole en 2026** : +58 centimes entre février et avril avec la crise au
+Moyen-Orient, une accalmie en juin, puis une remontée jusqu'à 2,34 €/L en octobre.
+
+![Évolution mensuelle du prix du gazole en 2026](docs/images/evolution_gazole_2026.png)
+
+**Écarts entre départements** (gazole, 30 derniers jours) : la Corse est la moins chère
+(TVA réduite à 13 % sur les carburants), suivie de l'Île-de-France et de l'Ouest, denses en
+grande distribution. L'Alsace, la Savoie et la Creuse sont en haut du classement.
+
+![Prix moyen du gazole par département](docs/images/prix_par_departement.png)
+
+**Stations les moins chères dans un département** : carte et classement des 20 stations
+les moins chères, ici les Bouches-du-Rhône.
+
+![Carte des stations les moins chères en gazole dans les Bouches-du-Rhône](docs/images/carte_stations_13.png)
+
+Autre constat : l'autoroute coûte en moyenne 9 centimes de plus au litre que la route.
+
 ## Source de données
 
 - Page officielle : https://www.prix-carburants.gouv.fr/rubrique/opendata/
