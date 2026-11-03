@@ -1,0 +1,87 @@
+# Pompix : prix des carburants en France, pipeline ELT et tableau de bord
+
+Pipeline de données quotidien qui ingère l'open data officiel des prix des carburants
+(prix-carburants.gouv.fr, ~10 000 stations, licence Etalab 2.0), le stocke en Parquet,
+le modélise avec dbt dans DuckDB et l'expose dans un tableau de bord Streamlit.
+
+Contexte : depuis la flambée des prix de mars 2026, le sujet est au cœur du débat public
+(fiscalité, aides ciblées, plafonnements des distributeurs). Ce projet permet de suivre
+l'évolution réelle des prix, les écarts entre enseignes et entre territoires, et la part
+des taxes dans le prix à la pompe.
+
+## Architecture
+
+```
+open data (zip XML)
+      │  pipeline/fetch.py         ── téléchargement, archivage brut
+      ▼
+data/raw/<feed>/AAAA-MM-JJ.xml
+      │  pipeline/parse.py         ── XML -> Parquet (stations, prix, ruptures)
+      ▼
+data/bronze/<table>/extraction_date=.../*.parquet
+      │  pipeline/load.py          ── vues DuckDB `bronze.*`
+      ▼
+DuckDB (data/carburants.duckdb)
+      │  dbt (semaine 2)           ── silver (nettoyage) -> gold (modèle en étoile) + tests
+      ▼
+Streamlit (semaine 4)             ── dashboard
+Airflow (semaine 3)               ── orchestration quotidienne, Docker Compose
+GitHub Actions                     ── tests à chaque push
+```
+
+Couches :
+- **raw** : le XML tel que publié, jamais modifié (rejouable).
+- **bronze** : mêmes données en Parquet, typées, une partition par date d'extraction.
+- **silver / gold** (dbt) : dédoublonnage, dernier prix par station et par jour,
+  dimensions (station, carburant, département, enseigne), table de faits des prix.
+
+## Démarrage rapide
+
+```bash
+python -m venv .venv
+# Windows : .venv\Scripts\activate   |   Linux/Mac : source .venv/bin/activate
+pip install -r requirements.txt
+
+# Lancer les tests (sans réseau, sur un échantillon)
+pytest -q
+
+# Ingestion du flux du jour (télécharge ~1 Mo)
+python -m pipeline.run_ingest
+
+# Backfill : tout l'historique 2026 (télécharge ~15 Mo, mis à jour chaque matin à 5h)
+python -m pipeline.run_ingest --feed annee
+
+# Un jour précis parmi les 30 derniers
+python -m pipeline.run_ingest --feed jour --date 20261101
+```
+
+Puis pour explorer :
+
+```bash
+python -c "import duckdb; con = duckdb.connect('data/carburants.duckdb'); print(con.sql('SELECT carburant, ROUND(AVG(prix),3) FROM bronze.prix GROUP BY 1'))"
+```
+
+ou avec l'interface DuckDB : `duckdb data/carburants.duckdb` puis `SELECT * FROM bronze.prix LIMIT 10;`
+
+## Source de données
+
+- Page officielle : https://www.prix-carburants.gouv.fr/rubrique/opendata/
+- Flux : `instantane` (état actuel), `jour` (mises à jour du jour, 30 jours d'historique),
+  `annee` (stock complet de l'année en cours, et archives 2007 à 2025 via `annee/AAAA`).
+- Format : zip contenant un XML `pdv_liste` (une balise `pdv` par station, balises `prix`
+  et `rupture`). Les coordonnées sont à diviser par 100 000.
+
+## Feuille de route
+
+- [x] Semaine 1 : ingestion raw -> bronze -> DuckDB, tests unitaires, CI
+- [ ] Semaine 2 : modèles dbt (staging, dimensions, faits), tests dbt (not null, unique, fraîcheur)
+- [ ] Semaine 3 : DAG Airflow quotidien, Docker Compose
+- [ ] Semaine 4 : dashboard Streamlit (carte, évolution par département, enseignes, part des taxes), README final
+
+## Pistes d'analyse
+
+- Évolution des prix depuis mars 2026, comparée au cours du Brent
+- Décomposition du prix : accise, TVA, part hors taxes
+- Écart entre enseignes (grande distribution vs pétroliers, prix plafonnés)
+- Écarts territoriaux : départements ruraux vs urbains, autoroute vs route, Corse
+- Ruptures de stock par carburant et par zone

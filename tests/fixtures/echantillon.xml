@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="ISO-8859-1" standalone="yes"?>
+<pdv_liste>
+  <pdv id="13001001" latitude="4329612" longitude="536895" cp="13001" pop="R">
+    <adresse>12 RUE DE LA REPUBLIQUE</adresse>
+    <ville>MARSEILLE</ville>
+    <horaires automate-24-24="1">
+      <jour id="1" nom="Lundi" ferme=""><horaire ouverture="01.00" fermeture="01.00"/></jour>
+    </horaires>
+    <services>
+      <service>Vente de gaz domestique (Butane, Propane)</service>
+      <service>Station de gonflage</service>
+    </services>
+    <prix nom="Gazole" id="1" maj="2026-11-03T07:45:12" valeur="2.199"/>
+    <prix nom="SP95" id="2" maj="2026-11-03T07:45:12" valeur="2.089"/>
+    <prix nom="E10" id="5" maj="2026-11-02T18:10:00" valeur="2.049"/>
+    <rupture id="3" nom="E85" debut="2026-11-01T10:00:00" fin="" type="definitive"/>
+  </pdv>
+  <pdv id="13008002" latitude="4325000" longitude="541000" cp="13008" pop="R">
+    <adresse>AVENUE DU PRADO</adresse>
+    <ville>MARSEILLE</ville>
+    <horaires automate-24-24="">
+      <jour id="1" nom="Lundi" ferme=""><horaire ouverture="06.00" fermeture="22.00"/></jour>
+    </horaires>
+    <services/>
+    <prix nom="Gazole" id="1" maj="2026-11-03T06:02:00" valeur="2.159"/>
+    <prix nom="SP98" id="6" maj="2026-11-03T06:02:00" valeur="2.189"/>
+    <rupture id="2" nom="SP95" debut="2026-11-02T08:00:00" fin="2026-11-03T06:00:00" type="temporaire"/>
+  </pdv>
+  <pdv id="69003003" latitude="4576000" longitude="485000" cp="69003" pop="A">
+    <adresse>AIRE DE L'AUTOROUTE</adresse>
+    <ville>LYON</ville>
+    <horaires automate-24-24="1"/>
+    <services/>
+    <prix nom="Gazole" id="1" maj="2026-11-03T05:30:00" valeur="2.349"/>
+    <prix nom="SP95" id="2" maj="2026-11-03T05:30:00" valeur="2.279"/>
+    <prix nom="GPLc" id="4" maj="2026-10-30T12:00:00" valeur="1.049"/>
+  </pdv>
+  <pdv id="75015004" latitude="" longitude="" cp="75015" pop="R">
+    <adresse>RUE SANS COORDONNEES</adresse>
+    <ville>PARIS</ville>
+    <horaires automate-24-24=""/>
+    <services/>
+    <prix nom="Gazole" id="1" maj="2026-11-03T09:00:00" valeur=""/>
+  </pdv>
+</pdv_liste>

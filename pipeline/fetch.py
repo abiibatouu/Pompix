@@ -1,0 +1,88 @@
+"""Étape 1 : télécharger le flux open data (zip contenant un XML) et l'archiver tel quel.
+
+Usage :
+    python -m pipeline.fetch --feed jour
+    python -m pipeline.fetch --feed jour --date 20261101
+    python -m pipeline.fetch --feed annee      # historique de l'année en cours (backfill)
+"""
+
+from __future__ import annotations
+
+import argparse
+import io
+import logging
+import zipfile
+from datetime import date, datetime
+from pathlib import Path
+
+import requests
+
+from .config import FEEDS, RAW_DIR
+
+log = logging.getLogger(__name__)
+
+
+def build_url(feed: str, day: str | None = None) -> str:
+    """Construit l'URL du flux. `day` au format AAAAMMJJ (uniquement pour le flux 'jour')."""
+    if feed not in FEEDS:
+        raise ValueError(f"Flux inconnu : {feed} (attendu : {', '.join(FEEDS)})")
+    url = FEEDS[feed]
+    if day:
+        if feed != "jour":
+            raise ValueError("Le paramètre --date n'est valable que pour le flux 'jour'")
+        datetime.strptime(day, "%Y%m%d")  # valide le format
+        url = f"{url}/{day}"
+    return url
+
+
+def download_zip(url: str, timeout: int = 120) -> bytes:
+    """Télécharge le zip et renvoie son contenu en mémoire."""
+    log.info("Téléchargement de %s", url)
+    headers = {"User-Agent": "pompix/0.1 (projet etudiant)"}
+    resp = requests.get(url, headers=headers, timeout=timeout)
+    resp.raise_for_status()
+    return resp.content
+
+
+def extract_xml(zip_bytes: bytes) -> tuple[str, bytes]:
+    """Extrait le premier fichier .xml du zip. Renvoie (nom_du_fichier, contenu)."""
+    with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
+        xml_names = [n for n in zf.namelist() if n.lower().endswith(".xml")]
+        if not xml_names:
+            raise RuntimeError(f"Aucun XML dans l'archive (contenu : {zf.namelist()})")
+        name = xml_names[0]
+        return name, zf.read(name)
+
+
+def save_raw(feed: str, xml_bytes: bytes, extraction_date: date | None = None) -> Path:
+    """Archive le XML dans data/raw/<feed>/<AAAA-MM-JJ>.xml (couche 'raw', jamais modifiée)."""
+    extraction_date = extraction_date or date.today()
+    target_dir = RAW_DIR / feed
+    target_dir.mkdir(parents=True, exist_ok=True)
+    target = target_dir / f"{extraction_date.isoformat()}.xml"
+    target.write_bytes(xml_bytes)
+    log.info("XML archivé : %s (%.1f Mo)", target, len(xml_bytes) / 1e6)
+    return target
+
+
+def fetch(feed: str = "jour", day: str | None = None) -> Path:
+    """Enchaîne téléchargement, extraction et archivage. Renvoie le chemin du XML."""
+    url = build_url(feed, day)
+    zip_bytes = download_zip(url)
+    _, xml_bytes = extract_xml(zip_bytes)
+    extraction_date = datetime.strptime(day, "%Y%m%d").date() if day else None
+    return save_raw(feed, xml_bytes, extraction_date)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--feed", default="jour", choices=list(FEEDS))
+    parser.add_argument("--date", help="AAAAMMJJ, flux 'jour' uniquement (30 derniers jours)")
+    args = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    path = fetch(args.feed, args.date)
+    print(path)
+
+
+if __name__ == "__main__":
+    main()
