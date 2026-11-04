@@ -22,10 +22,10 @@ data/bronze/<table>/extraction_date=.../*.parquet
       │  pipeline/load.py          ── vues DuckDB `bronze.*`
       ▼
 DuckDB (data/carburants.duckdb)
-      │  dbt (semaine 2)           ── silver (nettoyage) -> gold (modèle en étoile) + tests
+      │  dbt (étape 2)           ── silver (nettoyage) -> gold (modèle en étoile) + tests
       ▼
-Streamlit (semaine 4)             ── dashboard
-Airflow (semaine 3)               ── orchestration quotidienne, Docker Compose
+Streamlit (étape 4)             ── dashboard
+Airflow (étape 3)               ── orchestration quotidienne, Docker Compose
 GitHub Actions                     ── tests à chaque push
 ```
 
@@ -87,6 +87,10 @@ les moins chères, ici les Bouches-du-Rhône.
 
 Autre constat : l'autoroute coûte en moyenne 9 centimes de plus au litre que la route.
 
+**Lignage dbt** (`dbt docs serve`) :
+
+![Graphe de lignage dbt](docs/images/lignage_dbt.png)
+
 ## Source de données
 
 - Page officielle : https://www.prix-carburants.gouv.fr/rubrique/opendata/
@@ -97,10 +101,10 @@ Autre constat : l'autoroute coûte en moyenne 9 centimes de plus au litre que la
 
 ## Feuille de route
 
-- [x] Semaine 1 : ingestion raw -> bronze -> DuckDB, tests unitaires, CI
-- [ ] Semaine 2 : modèles dbt (staging, dimensions, faits), tests dbt (not null, unique, fraîcheur)
-- [ ] Semaine 3 : DAG Airflow quotidien, Docker Compose
-- [ ] Semaine 4 : dashboard Streamlit (carte, évolution par département, enseignes, part des taxes), README final
+- [x] Étape 1 : ingestion raw -> bronze -> DuckDB, tests unitaires, CI
+- [x] Étape 2 : modèles dbt (silver : staging, gold : dimensions, faits, agrégats), 27 tests, fraîcheur des sources, documentation et lignage
+- [ ] Étape 3 : DAG Airflow quotidien, Docker Compose
+- [ ] Étape 4 : dashboard Streamlit (carte, évolution par département, enseignes, part des taxes), README final
 
 ## Pistes d'analyse
 

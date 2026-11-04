@@ -1,0 +1,8 @@
+# Connexion DuckDB. dbt lit ce fichier depuis le dossier courant (dbt/).
+pompix:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: ../data/carburants.duckdb
+      threads: 4

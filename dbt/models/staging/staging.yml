@@ -1,0 +1,42 @@
+version: 2
+
+seeds:
+  - name: bornes_carburant
+    description: Bornes de plausibilite par carburant, hors de ces bornes un prix est une erreur de saisie.
+    columns:
+      - name: carburant_id
+        tests: [unique, not_null]
+
+models:
+  - name: stg_prix
+    description: Releves de prix nettoyes (un releve = une station, un carburant, un horodatage).
+    columns:
+      - name: station_id
+        tests: [not_null]
+      - name: carburant
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [Gazole, SP95, SP98, E10, E85, GPLc]
+      - name: prix
+        tests: [not_null]
+      - name: maj
+        tests: [not_null]
+    tests:
+      - dbt_utils_free_unique_combination:
+          arguments:
+            columns: [station_id, carburant_id, maj]
+
+  - name: stg_stations
+    description: Une ligne par station, avec departement et statut actif.
+    columns:
+      - name: station_id
+        tests: [unique, not_null]
+      - name: departement
+        tests: [not_null]
+      - name: type_zone
+        tests:
+          - accepted_values:
+              arguments:
+                values: [autoroute, route, inconnu]

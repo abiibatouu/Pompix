@@ -1,0 +1,45 @@
+version: 2
+
+models:
+  - name: dim_carburant
+    columns:
+      - name: carburant_id
+        tests: [unique, not_null]
+
+  - name: dim_station
+    columns:
+      - name: station_id
+        tests: [unique, not_null]
+      - name: active
+        tests: [not_null]
+
+  - name: fct_prix_jour
+    description: Table de faits, un prix par station, carburant et jour.
+    columns:
+      - name: prix_jour_id
+        tests: [unique, not_null]
+      - name: station_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_station')
+                field: station_id
+      - name: carburant_id
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_carburant')
+                field: carburant_id
+      - name: prix
+        tests: [not_null]
+
+  - name: agg_prix_departement_jour
+    tests:
+      - dbt_utils_free_unique_combination:
+          arguments:
+            columns: [departement, carburant, jour]
+    columns:
+      - name: nb_stations
+        tests: [not_null]
