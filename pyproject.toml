@@ -1,0 +1,10 @@
+[project]
+name = "pompix"
+version = "0.5.0"
+description = "Pipeline ELT et dashboard des prix des carburants en France (open data prix-carburants.gouv.fr)"
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+# la racine du repo dans le chemin Python : `pytest` trouve les paquets pipeline/ et src/
+pythonpath = ["."]
+testpaths = ["tests"]
