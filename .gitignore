@@ -2,6 +2,8 @@
 data/raw/*
 data/bronze/*
 data/gold/*
+data/silver/*
+# data/app/ (couche de service du dashboard, ~2 Mo) est VERSIONNÉ : Streamlit Cloud le lit depuis le repo
 !data/raw/.gitkeep
 !data/bronze/.gitkeep
 !data/gold/.gitkeep

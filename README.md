@@ -63,11 +63,11 @@ python -c "import duckdb; con = duckdb.connect('data/carburants.duckdb'); print(
 
 ou avec l'interface DuckDB : `duckdb data/carburants.duckdb` puis `SELECT * FROM bronze.prix LIMIT 10;`
 
-Ou en mode visuel : `pip install streamlit` puis `streamlit run explore.py`.
+Dashboard : `streamlit run app.py` (lit la couche de service `data/app/`, régénérée par `python -m pipeline.export_app`).
 
 ## Premiers résultats (3 novembre 2026, données 2026 complètes)
 
-4,6 millions de relevés de prix sur 14 878 stations, explorés avec `explore.py` (Streamlit).
+4,6 millions de relevés de prix sur 14 878 stations, exploités pour analyser les tendances nationales et territoriales.
 
 **Évolution du gazole en 2026** : +58 centimes entre février et avril avec la crise au
 Moyen-Orient, une accalmie en juin, puis une remontée jusqu'à 2,34 €/L en octobre.
@@ -103,8 +103,9 @@ Autre constat : l'autoroute coûte en moyenne 9 centimes de plus au litre que la
 
 - [x] Étape 1 : ingestion raw -> bronze -> DuckDB, tests unitaires, CI
 - [x] Étape 2 : modèles dbt (silver : staging, gold : dimensions, faits, agrégats), 27 tests, fraîcheur des sources, documentation et lignage
-- [ ] Étape 3 : DAG Airflow quotidien, Docker Compose
-- [ ] Étape 4 : dashboard Streamlit (carte, évolution par département, enseignes, part des taxes), README final
+- [x] Étape 3 : DAG Airflow quotidien, Docker Compose, rattrapage automatique des jours manquants
+- [x] Étape 4 : dashboard Streamlit (4 onglets : flambée 2026, carte des départements, décomposition des taxes, explorateur de stations), couche de service `data/app/`
+- [ ] Étape 5 : mise en ligne sur Streamlit Community Cloud, mise à jour quotidienne automatique
 
 ## Pistes d'analyse
 

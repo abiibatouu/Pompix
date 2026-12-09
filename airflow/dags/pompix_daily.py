@@ -54,7 +54,13 @@ def pompix_daily():
     dbt_test = BashOperator(task_id="dbt_test", bash_command=DBT.format("test"))
     dbt_freshness = BashOperator(task_id="dbt_source_freshness", bash_command=DBT.format("source freshness"))
 
-    parse(fetch()) >> dbt_seed >> dbt_run >> dbt_test >> dbt_freshness
+    @task
+    def export_app() -> dict:
+        """Couche de service du dashboard (data/app/). Après dbt test : on ne publie que des données testées."""
+        from pipeline.export_app import export
+        return export()
+
+    parse(fetch()) >> dbt_seed >> dbt_run >> dbt_test >> [dbt_freshness, export_app()]
 
 
 pompix_daily()
