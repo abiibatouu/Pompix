@@ -1,0 +1,39 @@
+# Pompix : tout démarre avec `docker compose up --build`
+#   - airflow   : orchestrateur, interface sur http://localhost:8080
+#   - dashboard : Streamlit sur http://localhost:8501
+# Le dossier du projet est monté dans les deux conteneurs : les données (data/)
+# et la base DuckDB sont partagées, et le code est modifiable à chaud.
+
+services:
+  airflow:
+    build:
+      context: .
+      dockerfile: airflow/Dockerfile
+    command: standalone
+    ports:
+      - "8080:8080"
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/pompix/airflow/dags
+      AIRFLOW__CORE__DEFAULT_TIMEZONE: Europe/Paris
+      PYTHONPATH: /opt/airflow/pompix
+    volumes:
+      - ./:/opt/airflow/pompix
+      - airflow_home:/opt/airflow
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/api/v2/version"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: dashboard/Dockerfile
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./:/app
+
+volumes:
+  airflow_home:

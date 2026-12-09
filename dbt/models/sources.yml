@@ -2,17 +2,25 @@ version: 2
 
 sources:
   - name: bronze
-    description: Vues DuckDB sur les Parquet produits par pipeline/parse.py
+    description: >
+      Parquet produits par pipeline/parse.py, lus directement par dbt (chemins relatifs
+      au dossier dbt/, donc identiques en local et dans Docker).
     schema: bronze
     tables:
       - name: stations
-        loaded_at_field: extraction_date
+        meta:
+          external_location: "read_parquet('../data/bronze/stations/**/*.parquet', union_by_name = true)"
+        loaded_at_field: "CAST(extraction_date AS TIMESTAMP)"
         freshness:
           warn_after: {count: 2, period: day}
           error_after: {count: 7, period: day}
       - name: prix
-        loaded_at_field: extraction_date
+        meta:
+          external_location: "read_parquet('../data/bronze/prix/**/*.parquet', union_by_name = true)"
+        loaded_at_field: "CAST(extraction_date AS TIMESTAMP)"
         freshness:
           warn_after: {count: 2, period: day}
           error_after: {count: 7, period: day}
       - name: ruptures
+        meta:
+          external_location: "read_parquet('../data/bronze/ruptures/**/*.parquet', union_by_name = true)"

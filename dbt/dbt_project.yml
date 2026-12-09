@@ -7,6 +7,9 @@ seed-paths: ["seeds"]
 test-paths: ["tests"]
 macro-paths: ["macros"]
 target-path: "target"
+vars:
+  date_debut: "2026-01-01"   # début de l'historique analysé
+
 clean-targets: ["target", "dbt_packages"]
 
 models:
@@ -15,7 +18,8 @@ models:
       +materialized: view
       +schema: silver
     marts:
-      +materialized: table
+      # Tables gold écrites en Parquet dans data/gold/ (lues par le dashboard sans verrou DuckDB)
+      +materialized: external
       +schema: gold
 
 seeds:

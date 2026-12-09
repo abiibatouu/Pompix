@@ -12,7 +12,7 @@ import argparse
 import io
 import logging
 import zipfile
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import requests
@@ -72,6 +72,46 @@ def fetch(feed: str = "jour", day: str | None = None) -> Path:
     _, xml_bytes = extract_xml(zip_bytes)
     extraction_date = datetime.strptime(day, "%Y%m%d").date() if day else None
     return save_raw(feed, xml_bytes, extraction_date)
+
+
+def jours_manquants(aujourd_hui: date | None = None, fenetre: int = 30) -> list[date]:
+    """Jours absents de data/raw/ sur la fenêtre du flux 'jour' (30 jours), hier inclus.
+
+    Un jour est couvert s'il a son fichier data/raw/jour/<date>.xml, ou s'il est
+    antérieur à la dernière extraction du flux 'annee' (qui contient toute l'année).
+    """
+    aujourd_hui = aujourd_hui or date.today()
+    deja = {date.fromisoformat(f.stem) for f in (RAW_DIR / "jour").glob("*.xml")}
+    annees = [date.fromisoformat(f.stem) for f in (RAW_DIR / "annee").glob("*.xml")]
+    couvert_jusqua = max(annees) if annees else date.min
+    debut = aujourd_hui - timedelta(days=fenetre - 1)
+    return [
+        debut + timedelta(days=i)
+        for i in range(fenetre - 1)                      # jusqu'à hier : aujourd'hui = flux sans date
+        if (debut + timedelta(days=i)) not in deja and (debut + timedelta(days=i)) >= couvert_jusqua
+    ]
+
+
+def rattraper(aujourd_hui: date | None = None, fenetre: int = 30) -> list[Path]:
+    """Télécharge le flux du jour et rattrape les jours manquants.
+
+    - trou plus ancien que la fenêtre de 30 jours : on recharge le flux 'annee' (tout l'historique) ;
+    - sinon : un téléchargement /jour/AAAAMMJJ par jour manquant.
+    Renvoie les XML téléchargés, à passer au parsing.
+    """
+    aujourd_hui = aujourd_hui or date.today()
+    manquants = jours_manquants(aujourd_hui, fenetre)
+    chemins: list[Path] = []
+    trou_trop_ancien = manquants and manquants[0] <= aujourd_hui - timedelta(days=fenetre - 1)
+    if trou_trop_ancien and len(manquants) > 3:
+        log.warning("%d jours manquants, dont certains hors fenêtre : rechargement du flux annuel", len(manquants))
+        chemins.append(fetch("annee"))
+    else:
+        for jour in manquants:
+            log.info("Rattrapage du %s", jour)
+            chemins.append(fetch("jour", jour.strftime("%Y%m%d")))
+    chemins.append(fetch("jour"))
+    return chemins
 
 
 def main() -> None:

@@ -1,8 +1,10 @@
 # Données (jamais versionnées, elles se régénèrent avec le pipeline)
 data/raw/*
 data/bronze/*
+data/gold/*
 !data/raw/.gitkeep
 !data/bronze/.gitkeep
+!data/gold/.gitkeep
 *.duckdb
 *.duckdb.wal
 

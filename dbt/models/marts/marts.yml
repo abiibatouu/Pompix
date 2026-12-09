@@ -15,9 +15,13 @@ models:
 
   - name: fct_prix_jour
     description: Table de faits, un prix par station, carburant et jour.
+    tests:
+      - dbt_utils_free_unique_combination:
+          arguments:
+            columns: [station_id, carburant_id, jour]
     columns:
-      - name: prix_jour_id
-        tests: [unique, not_null]
+      - name: jour
+        tests: [not_null]
       - name: station_id
         tests:
           - not_null

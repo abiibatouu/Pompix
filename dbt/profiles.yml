@@ -6,3 +6,4 @@ pompix:
       type: duckdb
       path: ../data/carburants.duckdb
       threads: 4
+      external_root: ../data/gold

@@ -14,6 +14,9 @@ prix as (
         extraction_date
     from {{ source('bronze', 'prix') }}
     where prix is not null and maj is not null and carburant_id is not null
+      -- dates aberrantes : relevés jamais mis à jour (2009...) ou dans le futur
+      and maj >= date '{{ var("date_debut") }}'
+      and maj < extraction_date + interval 2 day
 ),
 
 filtre as (

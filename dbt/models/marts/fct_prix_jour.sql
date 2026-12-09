@@ -1,4 +1,6 @@
 -- Gold : un prix par station, carburant et jour (le dernier releve de la journee).
+-- Grain = (station_id, carburant_id, jour), garanti par un test d'unicite composite.
+-- Pas de cle md5 : elle pesait 75 % du fichier pour rien.
 with classe as (
     select *,
         row_number() over (partition by station_id, carburant_id, jour order by maj desc) as rn
@@ -6,7 +8,6 @@ with classe as (
 )
 
 select
-    {{ dbt_utils_free_surrogate_key(['station_id', 'carburant_id', 'jour']) }} as prix_jour_id,
     station_id,
     carburant_id,
     carburant,
