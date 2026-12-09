@@ -1,95 +1,104 @@
 # Pompix : prix des carburants en France, pipeline ELT et tableau de bord
 
-Pipeline de données quotidien qui ingère l'open data officiel des prix des carburants
-(prix-carburants.gouv.fr, ~10 000 stations, licence Etalab 2.0), le stocke en Parquet,
-le modélise avec dbt dans DuckDB et l'expose dans un tableau de bord Streamlit.
+[![CI](https://github.com/abiibatouu/Pompix/actions/workflows/ci.yml/badge.svg)](https://github.com/abiibatouu/Pompix/actions/workflows/ci.yml)
+[![Pipeline quotidien](https://github.com/abiibatouu/Pompix/actions/workflows/daily.yml/badge.svg)](https://github.com/abiibatouu/Pompix/actions/workflows/daily.yml)
+
+**Démo en ligne : [pompix26.streamlit.app](https://pompix26.streamlit.app/)**, mise à jour automatiquement chaque matin.
+
+Pipeline de données quotidien sur l'open data officiel des prix des carburants
+(prix-carburants.gouv.fr, ~10 000 stations actives, licence Etalab 2.0) : ingestion en Parquet,
+modélisation en étoile avec dbt sur DuckDB, tests de qualité, orchestration Airflow, et un
+tableau de bord Streamlit publié en ligne.
 
 Contexte : depuis la flambée des prix de mars 2026, le sujet est au cœur du débat public
-(fiscalité, aides ciblées, plafonnements des distributeurs). Ce projet permet de suivre
-l'évolution réelle des prix, les écarts entre enseignes et entre territoires, et la part
-des taxes dans le prix à la pompe.
+(fiscalité, aides ciblées, plafonnements des distributeurs). Pompix permet de suivre
+l'évolution réelle des prix, les écarts entre territoires et la part des taxes dans le prix à la pompe.
+
+![Tableau de bord Pompix](docs/images/dashboard_accueil.png)
 
 ## Architecture
 
 ```
-open data (zip XML)
-      │  pipeline/fetch.py         ── téléchargement, archivage brut
+open data (zip XML, ~15 Mo)
+      │  pipeline/fetch.py        téléchargement + rattrapage des jours manquants, archivage brut
       ▼
-data/raw/<feed>/AAAA-MM-JJ.xml
-      │  pipeline/parse.py         ── XML -> Parquet (stations, prix, ruptures)
+raw      data/raw/<flux>/AAAA-MM-JJ.xml
+      │  pipeline/parse.py        XML -> Parquet (stations, prix, ruptures), lecture en streaming
       ▼
-data/bronze/<table>/extraction_date=.../*.parquet
-      │  pipeline/load.py          ── vues DuckDB `bronze.*`
+bronze   data/bronze/<table>/extraction_date=.../*.parquet
+      │  dbt (DuckDB)             nettoyage, bornes de plausibilité, dédoublonnage
       ▼
-DuckDB (data/carburants.duckdb)
-      │  dbt (étape 2)           ── silver (nettoyage) -> gold (modèle en étoile) + tests
+silver   vues stg_prix, stg_stations
+      │  dbt                      modèle en étoile + 27 tests de qualité + fraîcheur des sources
       ▼
-Streamlit (étape 4)             ── dashboard
-Airflow (étape 3)               ── orchestration quotidienne, Docker Compose
-GitHub Actions                     ── tests à chaque push
+gold     dim_station, dim_carburant, fct_prix_jour, agg_prix_departement_jour (Parquet)
+      │  pipeline/export_app.py   couche de service : agrégats précalculés, ~2 Mo
+      ▼
+app      data/app/*.parquet  ->  Streamlit (app.py)
 ```
 
-Couches :
-- **raw** : le XML tel que publié, jamais modifié (rejouable).
-- **bronze** : mêmes données en Parquet, typées, une partition par date d'extraction.
-- **silver / gold** (dbt) : dédoublonnage, dernier prix par station et par jour,
-  dimensions (station, carburant, département, enseigne), table de faits des prix.
+Orchestration :
+- **en local** : DAG Airflow `pompix_daily` (fetch -> parse -> dbt seed / run / test -> export), le tout dans Docker Compose ;
+- **en ligne** : workflow GitHub Actions `daily.yml`, chaque matin. Il rejoue tout le pipeline,
+  et ne publie `data/app/` que si les tests dbt passent ; Streamlit Community Cloud redéploie sur ce commit ;
+- **CI** : tests pytest à chaque push.
+
+Choix principaux :
+- **raw jamais modifié** : tout le reste se reconstruit à partir de lui ;
+- **Parquet + DuckDB** : stockage en colonnes et moteur analytique embarqué, sans serveur ;
+- **gold en Parquet** : le pipeline écrit, le dashboard lit, sans verrou sur la base ;
+- **couche de service** : le dashboard en ligne (1 Go de RAM) ne charge jamais les 4,3 M de lignes.
+
+## Résultats (année 2026, du 1er janvier au 8 décembre)
+
+**Flambée du gazole** : de 1,64 €/L en janvier à un pic de 2,31 €/L en avril après le déclenchement du
+conflit au Moyen-Orient, une accalmie en juin (1,90 €/L), puis un record à 2,39 €/L en septembre.
+
+**Territoires** : sur l'année, la Loire-Atlantique et la Bretagne sont les moins chères (environ 3 c/L
+sous la moyenne nationale), la Savoie, Paris et la Creuse les plus chères (jusqu'à +6 c/L).
+Malgré une TVA réduite à 13 %, la Corse reste au-dessus de la moyenne sur l'année.
+
+**Autoroute** : environ 13 c/L de plus qu'en dehors des autoroutes pour le gazole, soit 6,50 € par plein de 50 litres.
+
+![Disparités régionales](docs/images/dashboard_territoires.png)
+
+**Taxes** : l'accise étant fixe en euros par litre, la part des taxes dans le prix du gazole recule
+quand le brut flambe, de 54 % en janvier à 47 % en décembre.
+
+![Décomposition du prix](docs/images/dashboard_taxes.png)
+
+**Lignage dbt** (`dbt docs serve`) :
+
+![Graphe de lignage dbt](docs/images/lignage_dbt.png)
 
 ## Démarrage rapide
 
 ```bash
 python -m venv .venv
 # Windows : .venv\Scripts\activate   |   Linux/Mac : source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt dbt-duckdb
 
-# Lancer les tests (sans réseau, sur un échantillon)
-pytest -q
-
-# Ingestion du flux du jour (télécharge ~1 Mo)
-python -m pipeline.run_ingest
-
-# Backfill : tout l'historique 2026 (télécharge ~15 Mo, mis à jour chaque matin à 5h)
-python -m pipeline.run_ingest --feed annee
-
-# Un jour précis parmi les 30 derniers
-python -m pipeline.run_ingest --feed jour --date 20261101
+pytest -q                                   # tests (sans réseau)
+python -m pipeline.run_ingest --rattrapage  # flux du jour + historique manquant
+cd dbt && dbt seed && dbt run && dbt test && cd ..
+python -m pipeline.export_app               # couche de service data/app/
+streamlit run app.py                        # dashboard
 ```
 
-Puis pour explorer :
+Ou tout d'un coup avec Docker : `docker compose up --build` (Airflow sur http://localhost:8080,
+dashboard sur http://localhost:8501).
 
-```bash
-python -c "import duckdb; con = duckdb.connect('data/carburants.duckdb'); print(con.sql('SELECT carburant, ROUND(AVG(prix),3) FROM bronze.prix GROUP BY 1'))"
+## Structure
+
 ```
-
-ou avec l'interface DuckDB : `duckdb data/carburants.duckdb` puis `SELECT * FROM bronze.prix LIMIT 10;`
-
-Dashboard : `streamlit run app.py` (lit la couche de service `data/app/`, régénérée par `python -m pipeline.export_app`).
-
-## Premiers résultats (3 novembre 2026, données 2026 complètes)
-
-4,6 millions de relevés de prix sur 14 878 stations, exploités pour analyser les tendances nationales et territoriales.
-
-**Évolution du gazole en 2026** : +58 centimes entre février et avril avec la crise au
-Moyen-Orient, une accalmie en juin, puis une remontée jusqu'à 2,34 €/L en octobre.
-
-![Évolution mensuelle du prix du gazole en 2026](docs/images/evolution_gazole_2026.png)
-
-**Écarts entre départements** (gazole, 30 derniers jours) : la Corse est la moins chère
-(TVA réduite à 13 % sur les carburants), suivie de l'Île-de-France et de l'Ouest, denses en
-grande distribution. L'Alsace, la Savoie et la Creuse sont en haut du classement.
-
-![Prix moyen du gazole par département](docs/images/prix_par_departement.png)
-
-**Stations les moins chères dans un département** : carte et classement des 20 stations
-les moins chères, ici les Bouches-du-Rhône.
-
-![Carte des stations les moins chères en gazole dans les Bouches-du-Rhône](docs/images/carte_stations_13.png)
-
-Autre constat : l'autoroute coûte en moyenne 9 centimes de plus au litre que la route.
-
-**Lignage dbt** (`dbt docs serve`) :
-
-![Graphe de lignage dbt](docs/images/lignage_dbt.png)
+pipeline/     ingestion (fetch, parse), export de la couche de service
+dbt/          modèles silver / gold, seed des bornes, tests
+airflow/      DAG quotidien et image Docker
+src/          dashboard : requêtes, graphiques Plotly, composants, calcul des taxes
+app.py        point d'entrée Streamlit
+tests/        tests pytest (parsing, rattrapage, taxes)
+.github/      CI et pipeline quotidien
+```
 
 ## Source de données
 
@@ -98,19 +107,19 @@ Autre constat : l'autoroute coûte en moyenne 9 centimes de plus au litre que la
   `annee` (stock complet de l'année en cours, et archives 2007 à 2025 via `annee/AAAA`).
 - Format : zip contenant un XML `pdv_liste` (une balise `pdv` par station, balises `prix`
   et `rupture`). Les coordonnées sont à diviser par 100 000.
+- Décomposition du prix : accise et TVA exactes (barème 2026) ; part de la distribution en hypothèse,
+  d'après [Connaissance des Énergies / UFIP](https://www.connaissancedesenergies.org/fiche-pedagogique/structuration-des-prix-de-l-essence-et-du-gazole-france).
 
 ## Feuille de route
 
-- [x] Étape 1 : ingestion raw -> bronze -> DuckDB, tests unitaires, CI
-- [x] Étape 2 : modèles dbt (silver : staging, gold : dimensions, faits, agrégats), 27 tests, fraîcheur des sources, documentation et lignage
+- [x] Étape 1 : ingestion raw -> bronze, tests unitaires, CI
+- [x] Étape 2 : modèles dbt (silver, gold en étoile), 27 tests, fraîcheur des sources, documentation et lignage
 - [x] Étape 3 : DAG Airflow quotidien, Docker Compose, rattrapage automatique des jours manquants
-- [x] Étape 4 : dashboard Streamlit (4 onglets : flambée 2026, carte des départements, décomposition des taxes, explorateur de stations), couche de service `data/app/`
-- [ ] Étape 5 : mise en ligne sur Streamlit Community Cloud, mise à jour quotidienne automatique
+- [x] Étape 4 : dashboard Streamlit (flambée 2026, carte des départements, décomposition des taxes, explorateur de stations), couche de service `data/app/`
+- [x] Étape 5 : mise en ligne sur Streamlit Community Cloud, pipeline quotidien dans GitHub Actions
+- [ ] Pistes : comparaison au cours du Brent, enseignes des stations (jeu complémentaire data.gouv), ruptures de stock
 
-## Pistes d'analyse
+## Auteure
 
-- Évolution des prix depuis mars 2026, comparée au cours du Brent
-- Décomposition du prix : accise, TVA, part hors taxes
-- Écart entre enseignes (grande distribution vs pétroliers, prix plafonnés)
-- Écarts territoriaux : départements ruraux vs urbains, autoroute vs route, Corse
-- Ruptures de stock par carburant et par zone
+Abibatou Ndiaye, M2 Sciences et Ingénierie des Données, Aix-Marseille Université ·
+[portfolio](https://abiibatouu.github.io) · [GitHub](https://github.com/abiibatouu)
