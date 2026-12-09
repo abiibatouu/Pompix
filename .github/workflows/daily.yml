@@ -1,0 +1,63 @@
+# Pipeline quotidien Pompix dans GitHub Actions : rafraîchit le dashboard en ligne sans aucune machine allumée.
+#
+# Chaque matin : ingestion (flux annuel + flux du jour) -> dbt seed / run / test -> export de data/app/
+# -> commit de data/app/ si les données ont changé. Streamlit Community Cloud redéploie sur ce commit.
+# Si un test dbt échoue, rien n'est publié : le dashboard garde les dernières données valides.
+
+name: Pipeline quotidien
+
+on:
+  schedule:
+    - cron: "30 5 * * *"     # 5h30 UTC = 6h30 à Paris en hiver (7h30 en été), après la mise à jour du flux à 5h
+  workflow_dispatch:          # bouton « Run workflow » pour un lancement manuel
+
+permissions:
+  contents: write             # nécessaire pour pousser data/app/
+
+concurrency:
+  group: pipeline-quotidien
+  cancel-in-progress: false
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Dépendances
+        run: pip install -r requirements.txt "dbt-duckdb>=1.9"
+
+      - name: Tests unitaires
+        run: pytest -q
+
+      - name: Ingestion (flux annuel + jour, raw -> bronze)
+        # le runner part de zéro : le rattrapage détecte l'absence d'historique et recharge le flux annuel
+        run: python -m pipeline.run_ingest --rattrapage
+
+      - name: dbt (silver, gold) et tests de qualité
+        working-directory: dbt
+        run: |
+          dbt seed --profiles-dir . --project-dir .
+          dbt run  --profiles-dir . --project-dir .
+          dbt test --profiles-dir . --project-dir .
+
+      - name: Export de la couche de service
+        run: python -m pipeline.export_app
+
+      - name: Publication de data/app/
+        run: |
+          git config user.name  "pompix-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/app
+          if git diff --cached --quiet; then
+            echo "Aucune nouvelle donnée, rien à publier."
+          else
+            git commit -m "Données du $(python -c 'import json; print(json.load(open("data/app/meta.json"))["date_max"])')"
+            git push
+          fi
