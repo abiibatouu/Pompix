@@ -1,10 +1,10 @@
 {
-  "genere_le": "2026-12-13T20:17:03+00:00",
+  "genere_le": "2026-12-16T01:29:53+00:00",
   "date_min": "2026-01-01",
-  "date_max": "2026-12-12",
-  "nb_releves": 4385318,
-  "nb_stations": 14956,
-  "nb_stations_actives": 9654,
+  "date_max": "2026-12-15",
+  "nb_releves": 4421126,
+  "nb_stations": 14960,
+  "nb_stations_actives": 9658,
   "tests_total": 27,
   "tests_ok": 27
 }
